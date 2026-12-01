@@ -1,0 +1,80 @@
+.sta-container {
+  padding: 1rem 1.25rem;
+}
+
+.sta-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.75rem;
+}
+
+.sta-cycle {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.sta-stage {
+  flex: 1;
+  background: var(--bg-secondary);
+  border: 1px solid rgba(108, 99, 255, 0.2);
+  border-radius: 10px;
+  padding: 0.75rem 0.6rem;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.sta-stage.active {
+  border-color: var(--accent-secondary);
+  box-shadow: 0 0 14px rgba(0, 212, 255, 0.35);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.sta-stage.completed {
+  border-color: rgba(0, 255, 136, 0.4);
+  box-shadow: 0 0 10px rgba(0, 255, 136, 0.12);
+}
+
+.sta-icon {
+  font-size: 1.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.sta-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-primary);
+  margin-bottom: 0.4rem;
+}
+
+.sta-data {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.sta-data-item {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.sta-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--accent-primary);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.sta-feedback-arrow {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+  letter-spacing: 0.04em;
+}
