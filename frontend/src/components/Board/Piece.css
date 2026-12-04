@@ -1,16 +1,18 @@
 .piece {
-  font-size: 2.4rem;
+  font-size: clamp(2.1rem, 4.4vw, 3.35rem);
   cursor: pointer;
   user-select: none;
-  transition: transform 0.15s;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   line-height: 1;
 }
 
-.piece:hover { transform: scale(1.1); }
+.piece:hover {
+  transform: scale(1.1);
+}
 
 .piece-white {
   color: #ffffff;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
 }
 
 .piece-black {

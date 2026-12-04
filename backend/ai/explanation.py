@@ -1,11 +1,6 @@
-from game.pieces import PIECE_VALUES, opponent_color
-from game.move_generator import is_in_check
-from game.game_rules import apply_move
-
-
-def generate_explanation(game_state_before, move, eval_before, eval_after, search_stats):
+def generate_explanation(game_state_before, move, eval_before, eval_after, search_stats, move_record=None):
     """
-    Generate a natural-language explanation of a move.
+    Generate a grounded natural-language explanation of a move from actual engine metrics.
     """
     if move is None:
         return {
@@ -16,6 +11,7 @@ def generate_explanation(game_state_before, move, eval_before, eval_after, searc
             'evaluation_change': 0,
             'is_capture': False,
             'gives_check': False,
+            'strategic_objective': 'None',
         }
 
     fr, fc = move['from']
@@ -25,49 +21,57 @@ def generate_explanation(game_state_before, move, eval_before, eval_after, searc
     tactical_reasons = []
     strategic_reasons = []
 
-    # Build move notation (simple algebraic-like)
     col_names = 'abcde'
     row_names = '54321'
     from_notation = f"{col_names[fc]}{row_names[fr]}"
     to_notation = f"{col_names[tc]}{row_names[tr]}"
-    move_notation = f"{from_notation}{to_notation}"
-    if promotion:
+    move_notation = (move_record or {}).get('notation') or f"{from_notation}-{to_notation}"
+    if promotion and '=' not in move_notation:
         move_notation += f"={promotion[0].upper()}"
 
-    is_capture = False
-    gives_check = False
+    captured = (move_record or {}).get('captured')
+    is_capture = bool(captured)
+    gives_check = bool((move_record or {}).get('is_check'))
+    is_checkmate = bool((move_record or {}).get('is_checkmate'))
+    piece_type = ((move_record or {}).get('piece') or {}).get('type', 'piece')
 
-    # Detect tactical features using search_stats context
-    # (we don't have the actual board here, so use heuristics)
     nodes = search_stats.get('nodes_explored', 0) if search_stats else 0
-    algo = search_stats.get('algorithm_used', 'alpha_beta') if search_stats else 'alpha_beta'
-
+    depth = search_stats.get('search_depth', 0) if search_stats else 0
+    search_eval = search_stats.get('evaluation', eval_after) if search_stats else eval_after
+    eval_pawns = f"{search_eval / 100.0:+.2f}"
     eval_change = eval_after - eval_before
 
-    if eval_change > 500:
-        tactical_reasons.append('Winning material advantage')
-    elif eval_change > 100:
-        tactical_reasons.append('Gaining material')
-    elif eval_change < -100:
-        tactical_reasons.append('Sacrificing material for positional gain')
+    if is_checkmate:
+        tactical_reasons.append('Delivers checkmate!')
+    elif gives_check:
+        tactical_reasons.append('Puts the opponent King in check')
+
+    if is_capture:
+        cap_type = captured.get('type', 'piece') if isinstance(captured, dict) else str(captured)
+        tactical_reasons.append(f'Captures opponent {cap_type}')
 
     if promotion:
-        tactical_reasons.append(f'Pawn promotion to {promotion}')
+        tactical_reasons.append(f'Promotes pawn to {promotion}')
 
-    # Center control bonus
-    if tr in [2, 3] and tc in [1, 2, 3]:
-        strategic_reasons.append('Controls the center')
+    if (tr, tc) in {(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3), (3, 1), (3, 2), (3, 3)}:
+        strategic_reasons.append('Increases control over central squares')
 
-    if eval_before > eval_after + 300:
-        main_reason = 'Best defensive move in position'
-    elif eval_change > 300:
-        main_reason = 'Winning material advantage'
-    elif promotion:
-        main_reason = f'Promote pawn to {promotion}'
-    elif nodes > 500:
-        main_reason = f'Best move found after searching {nodes} positions'
+    if piece_type in ('knight', 'bishop') and fr in (0, 4):
+        strategic_reasons.append(f'Develops {piece_type} from the back rank')
+
+    asi = search_stats.get('asi') if search_stats else None
+    strategic_objective = (asi or {}).get('strategic_objective') or 'Maximize expected utility and king safety'
+    if asi and asi.get('adaptation_reason'):
+        strategic_reasons.append(asi['adaptation_reason'])
+
+    if is_checkmate:
+        main_reason = f"AI selected {move_notation} because it delivers checkmate! (Evaluation: {eval_pawns})"
+    elif is_capture and eval_change >= 0:
+        main_reason = f"AI selected {move_notation} because it wins/trades material while maintaining king safety. Evaluation: {eval_pawns}."
+    elif gives_check:
+        main_reason = f"AI selected {move_notation} to apply direct pressure with check. Evaluation: {eval_pawns}."
     else:
-        main_reason = 'Best evaluated move in current position'
+        main_reason = f"AI selected {move_notation} as the highest-utility move at depth {depth} ({nodes} nodes). Evaluation: {eval_pawns}."
 
     return {
         'move_notation': move_notation,
@@ -77,4 +81,5 @@ def generate_explanation(game_state_before, move, eval_before, eval_after, searc
         'evaluation_change': eval_change,
         'is_capture': is_capture,
         'gives_check': gives_check,
+        'strategic_objective': strategic_objective,
     }

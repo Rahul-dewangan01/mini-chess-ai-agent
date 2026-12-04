@@ -3,74 +3,91 @@ import { useGame } from '../../store/GameContext';
 import './SenseThinkAct.css';
 
 export default function SenseThinkAct() {
-  const { aiCycleInfo, isAIThinking } = useGame();
+  const { aiCycleInfo, aiStage, isAIThinking } = useGame();
 
   const stages = [
     {
       id: 'sense',
       label: 'SENSE',
       icon: '👁',
-      data: aiCycleInfo?.sense
-        ? [
-            `${aiCycleInfo.sense.legal_moves_count ?? 0} legal moves found`,
-            `Status: ${aiCycleInfo.sense.game_status || 'active'}`,
-            `Turn: ${aiCycleInfo.sense.current_turn || ''}`,
-          ]
-        : ['Observing board...'],
+      desc:
+        aiStage === 'sense'
+          ? 'Observing board position...'
+          : aiCycleInfo?.sense
+          ? `${aiCycleInfo.sense.legal_moves_count ?? 0} legal moves observed`
+          : 'Board ready',
     },
     {
       id: 'think',
       label: 'THINK',
       icon: '🧠',
-      data: aiCycleInfo?.think
-        ? [
-            `Depth: ${aiCycleInfo.think.search_depth ?? 0}`,
-            `Nodes: ${aiCycleInfo.think.nodes_explored ?? 0}`,
-            `Pruned: ${aiCycleInfo.think.branches_pruned ?? 0}`,
-            `Time: ${(aiCycleInfo.think.execution_time ?? 0).toFixed(3)}s`,
-          ]
-        : ['Analyzing moves...'],
+      desc:
+        aiStage === 'think'
+          ? 'Evaluating candidate moves...'
+          : aiCycleInfo?.think
+          ? `${aiCycleInfo.think.nodes_explored ?? 0} nodes · ${(aiCycleInfo.think.execution_time ?? 0).toFixed(2)}s`
+          : 'Awaiting turn',
     },
     {
       id: 'act',
       label: 'ACT',
       icon: '⚡',
-      data: aiCycleInfo?.act
-        ? [
-            `Move: ${aiCycleInfo.act.move_notation || ''}`,
-            `Eval: ${aiCycleInfo.think?.evaluation ?? 0}`,
-            aiCycleInfo.act.gives_check ? '✓ Gives check!' : '',
-          ].filter(Boolean)
-        : ['Executing move...'],
+      desc:
+        aiStage === 'act'
+          ? 'Executing selected move...'
+          : aiCycleInfo?.act
+          ? `Played ${aiCycleInfo.act.move_notation || ''}`
+          : 'Ready to act',
     },
   ];
 
+  const statusText =
+    aiStage === 'sense'
+      ? 'Sense: Board position successfully observed.'
+      : aiStage === 'think'
+      ? 'Think: Evaluating legal candidate moves.'
+      : aiStage === 'act'
+      ? 'Act: Executing selected move.'
+      : aiCycleInfo?.act
+      ? `Feedback Loop: Outcome of ${aiCycleInfo.act.move_notation} informs next Sense stage.`
+      : 'Feedback Loop: Sense → Think → Act → Repeat each turn.';
+
   return (
-    <div className="sta-container card">
-      <h3 className="sta-title">Sense → Think → Act</h3>
-      <div className="sta-cycle">
-        {stages.map((stage, i) => (
-          <React.Fragment key={stage.id}>
-            <div
-              className={`sta-stage ${isAIThinking ? 'active' : ''} ${
-                aiCycleInfo && !isAIThinking ? 'completed' : ''
-              }`}
-            >
-              <div className="sta-icon">{stage.icon}</div>
-              <div className="sta-label">{stage.label}</div>
-              <div className="sta-data">
-                {stage.data.map((d, j) => (
-                  <div key={j} className="sta-data-item">
-                    {d}
-                  </div>
-                ))}
-              </div>
-            </div>
-            {i < stages.length - 1 && <div className="sta-arrow">→</div>}
-          </React.Fragment>
-        ))}
+    <div className="sta-compact card">
+      <div className="sta-header">
+        <span className="sta-title">Agent Cycle</span>
+        {isAIThinking && <span className="sta-live-dot">LIVE</span>}
       </div>
-      <div className="sta-feedback-arrow">↩ Feedback Loop</div>
+
+      <div className="sta-bar">
+        {stages.map((s, idx) => {
+          const isActive = aiStage === s.id;
+          const isDone =
+            aiStage === 'completed' ||
+            (aiStage === 'think' && s.id === 'sense') ||
+            (aiStage === 'act' && (s.id === 'sense' || s.id === 'think'));
+
+          return (
+            <React.Fragment key={s.id}>
+              <div className={`sta-pill ${isActive ? 'active' : ''} ${isDone ? 'done' : ''}`}>
+                <div className="sta-pill-top">
+                  <span>{s.icon}</span>
+                  <span>{s.label}</span>
+                </div>
+                <div className="sta-pill-desc">{s.desc}</div>
+              </div>
+              {idx < stages.length - 1 && (
+                <div className={`sta-connector ${isActive || isDone ? 'lit' : ''}`}>→</div>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      <div className="sta-feedback-line">
+        <span>↩</span>
+        <span>{statusText}</span>
+      </div>
     </div>
   );
 }

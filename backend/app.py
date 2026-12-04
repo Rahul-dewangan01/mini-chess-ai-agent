@@ -14,6 +14,7 @@ from ai.explanation import generate_explanation
 from ai.evaluation import evaluate_board
 from analysis.performance import PerformanceAnalyzer
 from analysis.move_quality import analyze_move_quality
+from analysis.comparison import run_strategy_tournament
 
 app = Flask(__name__)
 CORS(app)
@@ -119,13 +120,16 @@ def ai_move():
         agent = MiniChessAgent(color='black')
         agents[game_id] = agent
 
-    # Allow overriding algorithm/depth/difficulty per request
+    # Allow overriding algorithm/depth/difficulty/asi per request
     if 'algorithm' in data:
         agent.algorithm = data['algorithm']
-    if 'depth' in data:
+    if 'depth' in data and data['depth'] is not None:
         agent.depth = int(data['depth'])
     if 'difficulty' in data:
         agent.difficulty = data['difficulty']
+        agent.use_asi = (data['difficulty'] == 'adaptive') or bool(data.get('use_asi', agent.use_asi))
+    if 'use_asi' in data:
+        agent.use_asi = bool(data['use_asi'])
 
     cycle_info = agent.run_cycle(gs)
 
@@ -135,6 +139,30 @@ def ai_move():
         'move_made': cycle_info['act'].get('move_executed'),
         'explanation': cycle_info['act'].get('explanation'),
     })
+
+
+@app.route('/api/game/resign', methods=['POST'])
+def resign_game():
+    data = request.get_json() or {}
+    game_id = data.get('game_id')
+    if game_id not in games:
+        return _game_not_found(game_id)
+    gs = games[game_id]
+    color = data.get('color', 'white')
+    gs.resign(color)
+    return jsonify({'game_state': gs.to_dict()})
+
+
+@app.route('/api/game/timeout', methods=['POST'])
+def timeout_game():
+    data = request.get_json() or {}
+    game_id = data.get('game_id')
+    if game_id not in games:
+        return _game_not_found(game_id)
+    gs = games[game_id]
+    color = data.get('color', gs.current_turn)
+    gs.timeout(color)
+    return jsonify({'game_state': gs.to_dict()})
 
 
 @app.route('/api/game/undo', methods=['POST'])
@@ -306,10 +334,26 @@ def start_aivai():
     black_algo = data.get('black_algo', 'alpha_beta')
     white_depth = int(data.get('white_depth', 3))
     black_depth = int(data.get('black_depth', 3))
+    white_difficulty = data.get('white_difficulty')
+    black_difficulty = data.get('black_difficulty')
+    white_asi = bool(data.get('white_asi', False))
+    black_asi = bool(data.get('black_asi', False))
 
     gs = GameState(game_id=game_id)
-    white_agent = MiniChessAgent(color='white', algorithm=white_algo, depth=white_depth)
-    black_agent = MiniChessAgent(color='black', algorithm=black_algo, depth=black_depth)
+    white_agent = MiniChessAgent(
+        color='white',
+        algorithm=white_algo,
+        depth=white_depth,
+        difficulty=white_difficulty,
+        use_asi=white_asi,
+    )
+    black_agent = MiniChessAgent(
+        color='black',
+        algorithm=black_algo,
+        depth=black_depth,
+        difficulty=black_difficulty,
+        use_asi=black_asi,
+    )
 
     aivai_games[game_id] = {
         'white_agent': white_agent,
@@ -320,9 +364,25 @@ def start_aivai():
     return jsonify({
         'game_id': game_id,
         'game_state': gs.to_dict(),
-        'white_config': {'algorithm': white_algo, 'depth': white_depth},
-        'black_config': {'algorithm': black_algo, 'depth': black_depth},
+        'white_config': {'algorithm': white_algo, 'depth': white_depth, 'difficulty': white_difficulty, 'asi': white_asi},
+        'black_config': {'algorithm': black_algo, 'depth': black_depth, 'difficulty': black_difficulty, 'asi': black_asi},
     })
+
+
+@app.route('/api/compare/tournament', methods=['POST'])
+def compare_tournament():
+    data = request.get_json() or {}
+    result = run_strategy_tournament(
+        algo_a=data.get('algo_a', 'alpha_beta'),
+        algo_b=data.get('algo_b', 'minimax'),
+        depth_a=int(data.get('depth_a', 2)),
+        depth_b=int(data.get('depth_b', 2)),
+        asi_a=bool(data.get('asi_a', False)),
+        asi_b=bool(data.get('asi_b', False)),
+        num_games=int(data.get('num_games', 4)),
+        max_moves_per_game=int(data.get('max_moves_per_game', 50)),
+    )
+    return jsonify(result)
 
 
 @app.route('/api/aivai/step', methods=['POST'])

@@ -341,5 +341,76 @@ def test_stalemate_detection():
     assert isinstance(result, bool)
 
 
+def test_threefold_repetition_draw():
+    gs = GameState()
+    gs.board.grid = {}
+    gs.board.set_piece(4, 3, WHITE, KING)
+    gs.board.set_piece(0, 3, BLACK, KING)
+    gs.board.set_piece(4, 1, WHITE, KNIGHT)
+    gs.current_turn = WHITE
+    gs.position_counts = {gs.board.position_key(WHITE): 1}
+
+    # Repeat Knight b1->c3->b1 and King d5->e5->d5 twice to reach 3-fold
+    for _ in range(2):
+        gs.make_move([4, 1], [2, 2])
+        gs.make_move([0, 3], [0, 4])
+        gs.make_move([2, 2], [4, 1])
+        gs.make_move([0, 4], [0, 3])
+
+    assert gs.game_status == 'draw'
+    assert gs.end_reason == 'Threefold Repetition'
+
+
+def test_resign_and_timeout():
+    gs = GameState()
+    gs.resign(WHITE)
+    assert gs.game_status == 'resigned'
+    assert gs.winner == BLACK
+
+    gs2 = GameState()
+    gs2.timeout(BLACK)
+    assert gs2.game_status == 'timeout'
+    assert gs2.winner == WHITE
+
+
+def test_asi_adapts_weights():
+    from ai.asi import AdaptiveStrategicIntelligence
+    gs = GameState()
+    # Simulate aggressive White moves (captures/checks)
+    gs.move_history = [
+        {'from': [3, 2], 'to': [2, 2], 'piece': {'color': WHITE, 'type': PAWN}, 'captured': {'color': BLACK, 'type': PAWN}, 'is_check': False, 'color': WHITE},
+        {'from': [4, 2], 'to': [2, 2], 'piece': {'color': WHITE, 'type': QUEEN}, 'captured': None, 'is_check': True, 'color': WHITE},
+        {'from': [2, 2], 'to': [1, 2], 'piece': {'color': WHITE, 'type': QUEEN}, 'captured': {'color': BLACK, 'type': PAWN}, 'is_check': True, 'color': WHITE},
+    ]
+    asi = AdaptiveStrategicIntelligence(BLACK)
+    report = asi.analyze_and_adapt(gs)
+    assert report['opponent_style'] == 'aggressive'
+    assert report['weights']['king_safety'] > 1.0
+    assert report['is_ml'] is False
+
+
+def test_aivai_respects_depth_and_alternates():
+    gs = GameState()
+    w = MiniChessAgent(color=WHITE, algorithm='alpha_beta', depth=2, difficulty=None)
+    b = MiniChessAgent(color=BLACK, algorithm='alpha_beta', depth=2, difficulty=None)
+    for _ in range(6):
+        if gs.game_status in ('checkmate', 'stalemate', 'draw'):
+            break
+        agent = w if gs.current_turn == WHITE else b
+        cycle = agent.run_cycle(gs)
+        assert cycle['depth'] == 2
+        assert cycle['act']['success'] is True
+    assert len(gs.move_history) == 6
+
+
+def test_strategy_tournament_runs():
+    from analysis.comparison import run_strategy_tournament
+    res = run_strategy_tournament('alpha_beta', 'alpha_beta', 1, 1, True, False, num_games=2, max_moves_per_game=20)
+    assert res['num_games'] == 2
+    assert len(res['games']) == 2
+    assert res['games'][0]['strategy_a_color'] == 'white'
+    assert res['games'][1]['strategy_a_color'] == 'black'
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])

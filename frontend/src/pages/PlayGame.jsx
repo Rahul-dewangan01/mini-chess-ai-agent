@@ -12,10 +12,9 @@ export default function PlayGame() {
   }, [gameId, startNewGame]);
 
   const status = gameState?.game_status;
-  const isOver = status === 'checkmate' || status === 'stalemate' || status === 'draw';
 
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+    <div style={{ maxWidth: 1400, margin: '0 auto' }}>
       {error && (
         <div className="alert alert-error">
           <strong>Error:</strong> {error}
@@ -23,34 +22,8 @@ export default function PlayGame() {
       )}
 
       {status === 'check' && (
-        <div className="alert alert-error" style={{ textAlign: 'center', fontWeight: 600 }}>
+        <div className="alert alert-error" style={{ textAlign: 'center', fontWeight: 600, maxWidth: 700, margin: '0 auto 0.75rem' }}>
           ⚠ Check! Protect your King.
-        </div>
-      )}
-
-      {isOver && (
-        <div
-          className="card"
-          style={{
-            marginBottom: '1rem',
-            textAlign: 'center',
-            borderColor: 'var(--accent-gold)',
-            background: 'rgba(255, 215, 0, 0.08)',
-          }}
-        >
-          <h2 style={{ color: 'var(--accent-gold)', marginBottom: '0.35rem' }}>
-            {status === 'checkmate'
-              ? `Checkmate! ${gameState.winner === 'white' ? 'Human (White)' : 'AI (Black)'} Wins!`
-              : status === 'stalemate'
-              ? 'Stalemate — Draw!'
-              : 'Game Over — Draw!'}
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.75rem', fontSize: '0.9rem' }}>
-            Total moves played: {gameState?.move_history?.length || 0}
-          </p>
-          <button className="btn btn-primary" onClick={() => startNewGame()}>
-            Play Again
-          </button>
         </div>
       )}
 

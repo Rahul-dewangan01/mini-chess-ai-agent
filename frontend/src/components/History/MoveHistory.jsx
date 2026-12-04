@@ -1,7 +1,7 @@
 import React from 'react';
 import { useGame } from '../../store/GameContext';
 
-const FILES = ['A', 'B', 'C', 'D', 'E'];
+const FILES = ['a', 'b', 'c', 'd', 'e'];
 const RANKS = ['5', '4', '3', '2', '1'];
 
 function formatPos(pos) {
@@ -9,60 +9,104 @@ function formatPos(pos) {
   return `${FILES[pos[1]] || ''}${RANKS[pos[0]] || ''}`;
 }
 
-export default function MoveHistory({ moves: propMoves = null }) {
+function getMoveLabel(m) {
+  if (!m) return '—';
+  if (m.notation) return m.notation;
+  const f = m.from_pos || m.from;
+  const t = m.to_pos || m.to;
+  return `${formatPos(f)}${m.captured ? 'x' : '-'}${formatPos(t)}`;
+}
+
+export default function MoveHistory({ moves: propMoves = null, activeMoveIndex = null, onSelectMove = null }) {
   const { gameState } = useGame();
   const moves = propMoves || gameState?.move_history || [];
 
+  // Group into pairs: [{ num, white, whiteIdx, black, blackIdx }]
+  const pairs = [];
+  for (let i = 0; i < moves.length; i += 2) {
+    pairs.push({
+      num: Math.floor(i / 2) + 1,
+      white: moves[i],
+      whiteIdx: i + 1,
+      black: moves[i + 1] || null,
+      blackIdx: moves[i + 1] ? i + 2 : null,
+    });
+  }
+
+  const handleExport = () => {
+    const text = pairs
+      .map((p) => `${p.num}. ${getMoveLabel(p.white)}${p.black ? ' ' + getMoveLabel(p.black) : ''}`)
+      .join('  ');
+    const blob = new Blob([text || 'No moves played'], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mini-chess-game.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div className="card">
-      <h3 className="card-title">Move History ({moves.length})</h3>
+    <div className="card" style={{ padding: '0.9rem 1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+        <h3 className="card-title" style={{ marginBottom: 0 }}>Move History ({moves.length})</h3>
+        {moves.length > 0 && (
+          <button className="btn btn-secondary btn-sm" onClick={handleExport} title="Export move notation">
+            ⬇ Export
+          </button>
+        )}
+      </div>
+
       {moves.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No moves played yet.</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No moves played yet.</p>
       ) : (
-        <div style={{ maxHeight: 240, overflowY: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+        <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
             <thead>
               <tr style={{ color: 'var(--text-secondary)', borderBottom: '1px solid rgba(255,255,255,0.1)', textAlign: 'left' }}>
-                <th style={{ padding: '0.4rem 0.5rem' }}>#</th>
-                <th style={{ padding: '0.4rem 0.5rem' }}>Turn</th>
-                <th style={{ padding: '0.4rem 0.5rem' }}>Piece</th>
-                <th style={{ padding: '0.4rem 0.5rem' }}>Move</th>
-                <th style={{ padding: '0.4rem 0.5rem' }}>Captured</th>
-                <th style={{ padding: '0.4rem 0.5rem' }}>Eval</th>
+                <th style={{ padding: '0.35rem 0.45rem', width: 36 }}>#</th>
+                <th style={{ padding: '0.35rem 0.45rem' }}>White</th>
+                <th style={{ padding: '0.35rem 0.45rem' }}>Black</th>
               </tr>
             </thead>
             <tbody>
-              {moves.map((m, idx) => {
-                const isLast = idx === moves.length - 1;
-                return (
-                  <tr
-                    key={idx}
+              {pairs.map((p) => (
+                <tr key={p.num} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                  <td style={{ padding: '0.35rem 0.45rem', color: 'var(--text-muted)' }}>{p.num}.</td>
+                  <td
+                    onClick={() => onSelectMove && onSelectMove(p.whiteIdx)}
                     style={{
-                      background: isLast ? 'rgba(108, 99, 255, 0.15)' : 'transparent',
-                      borderBottom: '1px solid rgba(255,255,255,0.04)',
+                      padding: '0.35rem 0.45rem',
+                      fontWeight: 600,
+                      cursor: onSelectMove ? 'pointer' : 'default',
+                      borderRadius: 4,
+                      background:
+                        activeMoveIndex === p.whiteIdx
+                          ? 'rgba(108, 99, 255, 0.28)'
+                          : 'transparent',
+                      color: p.white?.captured ? 'var(--accent-gold)' : 'var(--text-primary)',
                     }}
                   >
-                    <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-muted)' }}>{idx + 1}</td>
-                    <td style={{ padding: '0.4rem 0.5rem', textTransform: 'capitalize' }}>
-                      <span className={`badge ${(m.color || m.piece?.color) === 'white' ? 'badge-info' : 'badge-primary'}`}>
-                        {m.color || m.piece?.color || (idx % 2 === 0 ? 'white' : 'black')}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.4rem 0.5rem', textTransform: 'capitalize' }}>
-                      {m.piece ? (typeof m.piece === 'string' ? m.piece : m.piece.type) : '-'}
-                    </td>
-                    <td style={{ padding: '0.4rem 0.5rem', fontWeight: 600 }}>
-                      {m.notation || `${formatPos(m.from_pos)} → ${formatPos(m.to_pos)}`}
-                    </td>
-                    <td style={{ padding: '0.4rem 0.5rem', color: 'var(--accent-red)', textTransform: 'capitalize' }}>
-                      {m.captured ? (typeof m.captured === 'string' ? m.captured : m.captured.type) : '—'}
-                    </td>
-                    <td style={{ padding: '0.4rem 0.5rem', color: 'var(--accent-secondary)' }}>
-                      {m.evaluation !== undefined ? m.evaluation : '—'}
-                    </td>
-                  </tr>
-                );
-              })}
+                    {getMoveLabel(p.white)}
+                  </td>
+                  <td
+                    onClick={() => p.black && onSelectMove && onSelectMove(p.blackIdx)}
+                    style={{
+                      padding: '0.35rem 0.45rem',
+                      fontWeight: 600,
+                      cursor: p.black && onSelectMove ? 'pointer' : 'default',
+                      borderRadius: 4,
+                      background:
+                        activeMoveIndex === p.blackIdx
+                          ? 'rgba(108, 99, 255, 0.28)'
+                          : 'transparent',
+                      color: p.black?.captured ? 'var(--accent-gold)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {getMoveLabel(p.black)}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

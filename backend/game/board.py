@@ -69,6 +69,15 @@ class Board:
     def is_valid(self, row, col):
         return 0 <= row <= 4 and 0 <= col <= 4
 
+    def position_key(self, turn=None):
+        """Canonical hashable key for repetition detection."""
+        items = sorted(
+            (r, c, piece['color'][0], piece['type'][0])
+            for (r, c), piece in self.grid.items()
+        )
+        t = turn[0] if turn else ''
+        return f"{t}:" + "|".join(f"{r}{c}{col}{pt}" for r, c, col, pt in items)
+
     def __repr__(self):
         lines = []
         symbols = {

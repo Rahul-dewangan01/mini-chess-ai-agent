@@ -1,16 +1,20 @@
 .square {
-  width: 70px;
-  height: 70px;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   position: relative;
-  transition: background-color 0.1s;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .square.light { background-color: var(--board-light); }
 .square.dark { background-color: var(--board-dark); }
+
+.square:hover {
+  filter: brightness(1.06);
+}
 
 .square.selected {
   background-color: var(--board-selected) !important;
@@ -20,26 +24,38 @@
 .square.legal-move { cursor: pointer; }
 
 .legal-dot {
-  width: 24px;
-  height: 24px;
+  width: 28%;
+  height: 28%;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(18, 18, 30, 0.38);
   pointer-events: none;
+  transition: transform 0.12s ease;
+}
+
+.square.legal-move:hover .legal-dot {
+  transform: scale(1.22);
+  background: rgba(108, 99, 255, 0.7);
 }
 
 .legal-capture-ring {
   position: absolute;
-  inset: 0;
-  border-radius: 0;
-  border: 4px solid rgba(0, 0, 0, 0.4);
+  inset: 4px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 68, 102, 0.72);
   pointer-events: none;
 }
 
-.square.last-move { background-color: var(--board-last-move) !important; }
-.square.in-check { background-color: var(--board-check) !important; }
+.square.last-move {
+  background-color: var(--board-last-move) !important;
+}
 
-.square.hint-from { background-color: rgba(0, 255, 136, 0.5) !important; }
+.square.in-check {
+  background-color: var(--board-check) !important;
+  box-shadow: inset 0 0 14px rgba(255, 0, 50, 0.85);
+}
+
+.square.hint-from { background-color: rgba(0, 255, 136, 0.45) !important; }
 .square.hint-to {
   background-color: rgba(0, 255, 136, 0.3) !important;
-  box-shadow: inset 0 0 0 2px var(--accent-green);
+  box-shadow: inset 0 0 0 3px var(--accent-green);
 }
